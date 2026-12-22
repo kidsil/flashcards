@@ -1,0 +1,33 @@
+:root { --title: #333; --title-accent: #6a1b9a; }
+.scale-details { margin-top: 12px; font-size: 1rem; font-weight: 500; color: #333; }
+.scale-notes { font-size: 1.15rem; word-spacing: 0.35em; margin-bottom: 10px; }
+.scale-notes b { color: #d84315; }
+.scale-tip { margin: 8px auto 14px; max-width: 400px; font-size: 0.9rem; color: #555; }
+.keyboard { width: 100%; max-width: 400px; }
+.keyboard .key { stroke: #555; stroke-width: 1; }
+.keyboard .white { fill: #fff; }
+.keyboard .black { fill: #333; }
+.keyboard .white.on { fill: #bbdefb; }
+.keyboard .black.on { fill: #1976d2; }
+.keyboard .white.altered { fill: #ffab91; }
+.keyboard .black.altered { fill: #d84315; }
+.keyboard text { font: 700 9px sans-serif; text-anchor: middle; fill: #222; }
+.keyboard .black + text { fill: #fff; }
+
+.build-container { max-width: 600px; margin: 0 auto; text-align: center; }
+.build-help { color: #666; margin-bottom: 14px; }
+.build-notes { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-bottom: 18px; }
+.build-note {
+  min-height: 84px;
+  border: 2px solid #ccc;
+  border-radius: 12px;
+  background: #fff;
+  color: #333;
+  font-size: 1.35rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.build-note.altered { background: #fbe9e7; border-color: #d84315; color: #bf360c; }
+.build-note:disabled { cursor: default; }
+.build-note.right { border-color: #43a047; background: #e8f5e9; }
+.build-note.wrong { border-color: #e53935; background: #ffebee; }

@@ -1,0 +1,15 @@
+const CARDS = [
+  { front: "British Columbia", back: "Victoria", group: "West", id: "CA-BC" },
+  { front: "Alberta", back: "Edmonton", group: "West", id: "CA-AB" },
+  { front: "Saskatchewan", back: "Regina", group: "West", id: "CA-SK" },
+  { front: "Manitoba", back: "Winnipeg", group: "West", id: "CA-MB" },
+  { front: "Ontario", back: "Toronto", group: "Central", id: "CA-ON" },
+  { front: "Quebec", back: "Quebec City", group: "Central", id: "CA-QC" },
+  { front: "New Brunswick", back: "Fredericton", group: "Atlantic", id: "CA-NB" },
+  { front: "Nova Scotia", back: "Halifax", group: "Atlantic", id: "CA-NS" },
+  { front: "Prince Edward Island", back: "Charlottetown", group: "Atlantic", id: "CA-PE" },
+  { front: "Newfoundland and Labrador", back: "St. John's", group: "Atlantic", id: "CA-NL" },
+  { front: "Yukon", back: "Whitehorse", group: "North", id: "CA-YT" },
+  { front: "Northwest Territories", back: "Yellowknife", group: "North", id: "CA-NT" },
+  { front: "Nunavut", back: "Iqaluit", group: "North", id: "CA-NU" },
+];

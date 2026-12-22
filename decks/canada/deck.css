@@ -1,0 +1,5 @@
+:root { --title: #d32f2f; --title-accent: #333; }
+.map-svg-container { max-width: 600px; }
+.map-svg-container svg { background: none; }
+.map-svg-container path.is-region { fill: #dce8f0; stroke: #fff; stroke-width: 1.5; }
+@media (hover: hover) { .map-svg-container path.is-region:hover { fill: #b3d4fc; } }
