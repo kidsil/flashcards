@@ -153,6 +153,13 @@ with sync_playwright() as pw:
             assert p.locator('#filter-count').text_content() == '2 scales selected'
             assert '2 / 2' in play(p, 'quiz')
             assert '2 / 2' in play(p, 'match')
+        # ?plain=1 hides streak, stars and best score, and survives the trip through the deck list
+        p.goto((ROOT / 'index.html').as_uri() + '?plain=1')
+        p.click(f'.decks a[href*="{name}"]')
+        play(p, 'quiz')
+        assert not p.locator('#result-stars').is_visible() and not p.locator('#stats-best').is_visible()
+        p.click('.mode-btn[data-mode=quiz]')
+        assert p.locator('#quiz-correct').is_visible() and not p.locator('#quiz-streak').is_visible()
         assert not errors, (name, errors)
         print('ok', name)
 

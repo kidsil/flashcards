@@ -37,6 +37,10 @@ Copy `decks/canada`, drop the map if there isn't one, add a link in the root `in
 A deck can add its own mode by setting `Flashcards.modes.<name>` before `start`;
 `decks/piano-scales/build-mode.js` is an example.
 
+## Plain mode
+
+Add `?plain=1` to any page to hide the streak, stars and best score. Links between the pages keep it.
+
 ## Tests
 
 `python3 tests/test_decks.py` plays every mode of every deck in headless Chromium (needs Python Playwright).

@@ -817,3 +817,5 @@ button, .card-wrapper, .match-item, label, .map-svg-container path {
 .filter-chip[aria-pressed="true"] { border-color: #1976d2; background: #e3f2fd; font-weight: 600; }
 .filter-chip.bulk { border-style: dashed; color: #666; }
 .flashcard-container .progress-container { width: 100%; }
+
+.plain .streak-part, .plain .stars, .plain #stats-best { display: none; }

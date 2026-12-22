@@ -19,5 +19,10 @@
   <a href="decks/canada/index.html"><strong>Canada</strong>Provinces, territories and capitals</a>
   <a href="decks/europe/index.html"><strong>Europe</strong>Countries and capitals</a>
 </div>
+<script>
+  // Keep ?plain=1 (no streaks or stars) when opening a deck
+  if (new URLSearchParams(location.search).has('plain'))
+    document.querySelectorAll('.decks a').forEach(a => { a.href += '?plain=1'; });
+</script>
 </body>
 </html>

@@ -73,7 +73,7 @@ const Flashcards = (() => {
     <div class="score-display">
       <span class="correct" id="${p}-correct">0</span> ${right} &nbsp;|&nbsp;
       <span class="wrong" id="${p}-wrong">0</span> ${wrong}
-      ${streak ? `&nbsp;|&nbsp; <span class="streak" id="${p}-streak">0 streak</span>` : ''}
+      ${streak ? `<span class="streak-part">&nbsp;|&nbsp; <span class="streak" id="${p}-streak">0 streak</span></span>` : ''}
     </div>`;
   function setScore(p, { correct, wrong, done, total = pool.length, streak }) {
     $(p + '-correct').textContent = correct;
@@ -450,8 +450,11 @@ const Flashcards = (() => {
     deck = d;
     deck.groups = deck.groups || [...new Set(deck.cards.map(c => c.group))];
     const page = document.createElement('div');
+    // ?plain=1 hides the game-like extras: streak, stars and best score
+    const plain = new URLSearchParams(location.search).has('plain');
+    document.documentElement.classList.toggle('plain', plain);
     page.innerHTML = `
-      <a class="all-decks" href="../../index.html">&larr; All decks</a>
+      <a class="all-decks" href="../../index.html${plain ? '?plain=1' : ''}">&larr; All decks</a>
       <h1>${deck.title}</h1>
       <p class="subtitle">${esc(deck.subtitle)}</p>
       <div class="mode-bar">${deck.modes.map(m =>
