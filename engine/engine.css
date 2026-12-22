@@ -819,3 +819,14 @@ button, .card-wrapper, .match-item, label, .map-svg-container path {
 .flashcard-container .progress-container { width: 100%; }
 
 .plain .streak-part, .plain .stars, .plain #stats-best { display: none; }
+
+.review-prompt { font-size: 2.6rem; font-weight: 700; margin: 26px 0 20px; }
+.review-note { margin-top: 26px; font-size: 0.85rem; color: #777; }
+#review-feedback .rating-btns { justify-content: center; }
+
+/* Stacked fractions; the slash stays in the text for copying and screen readers */
+.frac { display: inline-flex; flex-direction: column; vertical-align: middle; text-align: center; line-height: 1.15; font-size: 0.8em; margin: 0 0.12em; }
+.frac .num { border-bottom: 0.08em solid currentColor; padding: 0 0.2em; }
+.frac .den { padding: 0 0.2em; }
+.frac .slash { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.tip { margin: 10px auto 14px; max-width: 460px; font-size: 1rem; font-weight: 500; color: #444; line-height: 1.7; }

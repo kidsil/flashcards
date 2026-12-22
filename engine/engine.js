@@ -1,7 +1,9 @@
 // Flashcards engine. A deck calls Flashcards.start({...}); see README.md for the deck format.
 // Plain scripts on purpose: decks open by double-clicking index.html, with no build or server.
 const Flashcards = (() => {
-  let deck, pool, currentMode;
+  let deck, currentMode;
+  let selected; // cards the filters let through
+  let pool;     // cards in this round: all of `selected`, or `roundSize` of them
   let session = 0; // bumped on every mode start, so timers from an abandoned round do nothing
 
   const $ = id => document.getElementById(id);
@@ -9,6 +11,10 @@ const Flashcards = (() => {
   const later = (fn, ms) => { const s = session; setTimeout(() => { if (s === session) fn(); }, ms); };
   const extra = c => deck.extra ? deck.extra(c) : '';  // rich HTML, shown when an answer is revealed
   const brief = c => deck.brief ? deck.brief(c) : '';  // one short line, shown in feedback and results
+  // What a side says. Cards with make() show a freshly made problem (`prompt`); `front` stays their fixed name.
+  const text = (c, side) => side === 'front' ? c.prompt || c.front : c.back;
+  const fmt = t => deck.format ? deck.format(esc(t)) : esc(t);
+  const refresh = c => c.make ? Object.assign(c, c.make()) : c;
 
   function shuffle(arr) {
     const a = [...arr];
@@ -19,44 +25,53 @@ const Flashcards = (() => {
     return a;
   }
   const byGroup = () => deck.groups.flatMap(g => shuffle(pool.filter(c => c.group === g)));
-  function weakFirst() {
+  function weakFirst(cards = pool) {
     const weak = new Set(weakFronts());
-    return [...shuffle(pool.filter(c => weak.has(c.front))), ...shuffle(pool.filter(c => !weak.has(c.front)))];
+    return [...shuffle(cards.filter(c => weak.has(c.front))), ...shuffle(cards.filter(c => !weak.has(c.front)))];
   }
 
   // Four choices including the right one. `side` is 'back' or 'front'. Cards that would also be a
   // correct answer (same text on the other side) are never offered as wrong ones.
   function options(card, side) {
     const other = side === 'back' ? 'front' : 'back';
-    const seen = new Set([card[side]]);
+    const seen = new Set([text(card, side)]);
     const wrongs = [];
-    const add = c => {
-      if (wrongs.length < 3 && c[other] !== card[other] && !seen.has(c[side])) {
-        seen.add(c[side]);
-        wrongs.push(c[side]);
-      }
+    const addText = t => {
+      if (wrongs.length < 3 && !seen.has(t)) { seen.add(t); wrongs.push(t); }
     };
+    const add = c => { if (text(c, other) !== text(card, other)) addText(text(c, side)); };
+    if (side === 'back') shuffle(card.wrong || []).forEach(addText);
     if (deck.distractors) shuffle(deck.distractors(card)).forEach(add);
     shuffle(pool).forEach(add);
     shuffle(deck.cards).forEach(add); // a small selection borrows from the rest of the deck
-    return shuffle([card[side], ...wrongs]);
+    return shuffle([text(card, side), ...wrongs]);
   }
 
+  // Accents are folded, so "Reykjavík" matches "Reykjavik"
+  const normalize = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
+  // true, false, or a hint (string) meaning "nearly, try again"
+  const checkAnswer = (c, typed) => deck.check ? deck.check(typed, c)
+    : [c.back, ...(c.aliases || [])].map(normalize).includes(normalize(typed));
+  const inputAttrs = d => `placeholder="${esc(d.placeholder || `Type the ${d.back.noun}...`)}" autocomplete="off"
+    ${d.inputmode ? `inputmode="${d.inputmode}"` : ''}`;
+
   function renderOptions(el, card, side, onAnswer) {
-    const correct = card[side];
+    const correct = text(card, side);
     let locked = false;
     el.innerHTML = '';
     options(card, side).forEach(opt => {
       const btn = document.createElement('button');
       btn.className = 'quiz-option';
-      btn.textContent = opt;
+      btn.innerHTML = fmt(opt);
+      btn.dataset.value = opt;
       btn.onclick = () => {
         if (locked) return;
         locked = true;
         btn.classList.add(opt === correct ? 'correct' : 'wrong');
         el.querySelectorAll('.quiz-option').forEach(b => {
           b.classList.add('disabled');
-          if (b.textContent === correct) b.classList.add('correct');
+          if (b.dataset.value === correct) b.classList.add('correct');
         });
         onAnswer(opt === correct);
       };
@@ -96,7 +111,7 @@ const Flashcards = (() => {
       revealed = false;
       const c = queue[0], [q, a] = reversed() ? ['back', 'front'] : ['front', 'back'];
       $('fc-prompt-label').textContent = deck[q].label;
-      $('fc-prompt-value').textContent = c[q];
+      $('fc-prompt-value').innerHTML = fmt(text(c, q));
       $('fc-think-prompt').textContent = 'Think of the ' + deck[a].noun + '...';
       $('fc-answer-area').innerHTML = '<button class="reveal-btn">Show Answer</button>';
       $('fc-answer-area').firstChild.onclick = reveal;
@@ -119,7 +134,7 @@ const Flashcards = (() => {
       $('fc-answer-area').innerHTML = `
         <div class="fc-answer-box">
           <div class="fc-answer-label">${esc(deck[a].label)}</div>
-          <div class="fc-answer-value">${esc(c[a])}</div>
+          <div class="fc-answer-value">${fmt(text(c, a))}</div>
           ${extra(c)}
         </div>
         <div class="rating-btns">
@@ -189,7 +204,7 @@ const Flashcards = (() => {
       if (i >= order.length) return showResults(correct, order.length, missed);
       const c = order[i];
       const side = deck.reverse === false || Math.random() > 0.3 ? 'back' : 'front';
-      $('quiz-question').textContent = side === 'back' ? deck.ask(c) : deck.askReverse(c);
+      $('quiz-question').innerHTML = `<div>${fmt(side === 'back' ? deck.ask(c) : deck.askReverse(c))}</div>`;
       $('quiz-feedback').innerHTML = '';
       renderOptions($('quiz-options'), c, side, ok => {
         if (ok) { correct++; streak++; } else { wrong++; streak = 0; missed.push(c); }
@@ -197,7 +212,7 @@ const Flashcards = (() => {
         score();
         const stay = !ok && deck.waitOnWrong; // let the player study the right answer before moving on
         $('quiz-feedback').innerHTML = (ok ? '<span class="good">Correct!</span>'
-          : `<span class="bad">Nope!</span> It's <strong>${esc(c[side])}</strong>`) +
+          : `<span class="bad">Nope!</span> It's <strong>${fmt(text(c, side))}</strong>`) +
           (stay ? extra(c) + '<button class="type-submit">Next \u2192</button>' : brief(c));
         if (stay) $('quiz-feedback').querySelector('.type-submit').onclick = show;
         else later(show, 1200);
@@ -233,7 +248,7 @@ const Flashcards = (() => {
         shuffle(batch).forEach(card => {
           const el = document.createElement('div');
           el.className = 'match-item';
-          el.textContent = card[side];
+          el.innerHTML = `<div>${fmt(text(card, side))}</div>`;
           const item = { el, card, side };
           el.onclick = () => click(item);
           col.appendChild(el);
@@ -286,14 +301,11 @@ const Flashcards = (() => {
   modes.type = (() => {
     let order, i, correct, wrong, missed, answered;
     const score = () => setScore('type', { correct, wrong, done: i });
-    // Accents are folded, so "Reykjavík" matches "Reykjavik"
-    const normalize = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-      .replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
 
     function show() {
       if (i >= order.length) return showResults(correct, order.length, missed);
       answered = false;
-      $('type-question').textContent = deck.ask(order[i]);
+      $('type-question').innerHTML = fmt(deck.ask(order[i]));
       const inp = $('type-input');
       inp.value = '';
       inp.className = 'type-input';
@@ -306,12 +318,14 @@ const Flashcards = (() => {
       if (answered) return show();
       const c = order[i], inp = $('type-input');
       if (!inp.value.trim()) return;
+      const ok = checkAnswer(c, inp.value);
+      if (typeof ok === 'string') { $('type-answer').textContent = ok; return; }
       answered = true;
-      const ok = [c.back, ...(c.aliases || [])].map(normalize).includes(normalize(inp.value));
       if (ok) correct++; else { wrong++; missed.push(c); }
       inp.classList.add(ok ? 'correct' : 'wrong');
       $('type-answer').innerHTML = (ok ? '<span class="good">Correct!</span>'
-        : `<span class="bad">The answer is: <strong>${esc(c.back)}</strong></span>`) + brief(c);
+        : `<span class="bad">The answer is: <strong>${fmt(c.back)}</strong></span>`) +
+        (!ok && deck.waitOnWrong ? extra(c) : brief(c));
       i++;
       score();
       $('type-submit').textContent = 'Next \u2192';
@@ -321,7 +335,7 @@ const Flashcards = (() => {
       label: 'Type It',
       html: d => `<div class="type-container">${scoreHtml('type')}
         <div class="type-question" id="type-question"></div>
-        <input class="type-input" id="type-input" placeholder="Type the ${esc(d.back.noun)}..." autocomplete="off"><br>
+        <input class="type-input" id="type-input" ${inputAttrs(d)}><br>
         <button class="type-submit" id="type-submit">Check</button>
         <div class="type-answer" id="type-answer"></div>
       </div>`,
@@ -342,7 +356,9 @@ const Flashcards = (() => {
     session++;
     currentMode = mode;
     document.querySelectorAll('.mode-btn').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
-    if (!pool.length) return showSection('empty');
+    pool = deck.roundSize ? weakFirst(selected).slice(0, deck.roundSize) : selected;
+    pool.forEach(refresh);
+    if (!selected.length) return showSection('empty');
     showSection(mode);
     modes[mode].start();
   }
@@ -360,7 +376,7 @@ const Flashcards = (() => {
     $('result-score').textContent = `${correct} / ${total} (${pct}%)`;
     $('result-missed').style.display = missed.length ? 'block' : 'none';
     $('result-missed-list').innerHTML = missed.map(c =>
-      `<li><strong>${esc(c.front)}</strong> \u2192 ${esc(c.back)}${brief(c)}</li>`).join('');
+      `<li><strong>${fmt(text(c, 'front'))}</strong> \u2192 ${fmt(c.back)}${brief(c)}</li>`).join('');
   }
 
   // ===== STATS (localStorage, one key per deck) =====
@@ -396,7 +412,7 @@ const Flashcards = (() => {
     $('stats-weak-count').textContent = weak ? plural(weak, 'weak spot') : 'No weak spots';
     $('stats-weak-list').innerHTML = Object.entries(mistakes).sort((a, b) => b[1] - a[1]).map(([front, n]) => {
       const c = deck.cards.find(x => x.front === front);
-      return `<div class="weak-item"><span class="pair">${esc(front)} \u2192 ${esc(c ? c.back : '?')}</span>
+      return `<div class="weak-item"><span class="pair">${esc(front)}${c?.make ? '' : ` \u2192 ${esc(c ? c.back : '?')}`}</span>
         <span class="miss-count">${plural(n, 'miss', 'misses')}</span></div>`;
     }).join('') || '<em>No data yet - start practicing!</em>';
     $('stats-session-list').innerHTML = sessions.slice(-10).reverse().map(s =>
@@ -407,15 +423,17 @@ const Flashcards = (() => {
   }
 
   // ===== CARD FILTERS (optional) =====
-  // deck.filters: [{ field, label, options: [values], default: [values] }], matched against card[field]
+  // deck.filters: [{ field, label, options: [strings], default: [strings] }], matched against card[field],
+  // or by deck.select(card, chosen) where chosen is { field: Set }
   let chosen = {};
   const filterKey = () => deck.storageKey + '-filters';
 
   function applyFilters() {
     const filters = deck.filters || [];
-    pool = deck.cards.filter(c => filters.every(f => chosen[f.field].has(c[f.field])));
+    selected = deck.cards.filter(c => deck.select ? deck.select(c, chosen)
+      : filters.every(f => chosen[f.field].has(c[f.field])));
     if (!filters.length) return;
-    $('filter-count').textContent = `${pool.length} ${pool.length === 1 ? deck.front.noun : deck.front.plural} selected`;
+    $('filter-count').textContent = `${selected.length} ${selected.length === 1 ? deck.front.noun : deck.front.plural} selected`;
     $('filter-rows').innerHTML = filters.map((f, i) => `
       <div class="filter-row"><h4>${esc(f.label)}</h4><div class="filter-chips">
         ${f.options.map(o => `<button class="filter-chip" data-f="${i}" data-v="${esc(o)}"
@@ -495,8 +513,9 @@ const Flashcards = (() => {
     };
     $('stats-reset').onclick = e => {
       e.stopPropagation();
-      if (confirm('Reset all stats? This clears your mistake history and session log.')) {
+      if (confirm('Reset all stats? This clears your mistake history, session log and Daily progress.')) {
         localStorage.removeItem(deck.storageKey);
+        localStorage.removeItem(deck.storageKey + '-review');
         renderStats();
       }
     };
@@ -516,6 +535,7 @@ const Flashcards = (() => {
     start, modes,
     // For custom modes:
     $, esc, later, shuffle, weakFirst, renderOptions, scoreHtml, setScore, showResults, extra, brief,
-    get deck() { return deck; }, get pool() { return pool; },
+    text, fmt, refresh, checkAnswer, inputAttrs, recordMistakes,
+    get deck() { return deck; }, get pool() { return pool; }, get selected() { return selected; },
   };
 })();

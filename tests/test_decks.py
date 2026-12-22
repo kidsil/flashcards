@@ -2,14 +2,17 @@
 
 test_decks.py [--shots DIR] [deck ...]    all decks run in parallel unless some are named
 """
-import argparse, pathlib, subprocess, sys
+import argparse, pathlib, re, subprocess, sys
+from fractions import Fraction
 from playwright.sync_api import sync_playwright
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DECKS = {
-    'canada': ['flashcard', 'quiz', 'match', 'type', 'map'],
-    'europe': ['flashcard', 'quiz', 'match', 'type', 'map'],
-    'piano-scales': ['flashcard', 'quiz', 'match', 'build'],
+    'canada': ['flashcard', 'quiz', 'match', 'type', 'map', 'review'],
+    'europe': ['flashcard', 'quiz', 'match', 'type', 'map', 'review'],
+    'piano-scales': ['flashcard', 'quiz', 'match', 'build', 'review'],
+    'number-facts': ['review', 'type', 'quiz', 'match'],
+    'fractions': ['review', 'type', 'quiz', 'match'],
 }
 args = argparse.ArgumentParser()
 args.add_argument('--shots', type=pathlib.Path)
@@ -39,7 +42,9 @@ SCALES = {
     'C melodic minor (going up)': 'E♭', 'F melodic minor (going up)': 'A♭ B♭', 'G melodic minor (going up)': 'B♭ F♯',
 }
 
-FAST = "const st = window.setTimeout; window.setTimeout = (f, ms, ...a) => st(f, Math.min(ms || 0, 5), ...a);"
+FAST = """const st = window.setTimeout; window.setTimeout = (f, ms, ...a) => st(f, Math.min(ms || 0, 5), ...a);
+const fake = sessionStorage.getItem('test-date'), RealDate = Date;
+if (fake) window.Date = class extends RealDate { constructor(...a) { super(...(a.length ? a : [fake])); } };"""
 
 
 def finish(p, step, limit=400):
@@ -67,23 +72,23 @@ def play(p, mode, right=True):
             js("""right => {
                 const q = document.getElementById('quiz-question').textContent;
                 const next = document.querySelector('#quiz-feedback .type-submit'); if (next) return next.click();
-                const opts = [...document.querySelectorAll('#quiz-options .quiz-option:not(.disabled)')];
+                const opts = [...document.querySelectorAll('#quiz-options .quiz-option:not(.disabled)')], val = o => o.dataset.value;
                 if (!opts.length) return;
-                if (opts.length !== 4 || new Set(opts.map(o => o.textContent)).size !== 4) throw Error('bad options: ' + q);
+                if (opts.length !== 4 || new Set(opts.map(val)).size !== 4) throw Error('bad options: ' + q);
                 const d = Flashcards.deck;
-                const ok = o => d.cards.some(c => (d.ask(c) === q && c.back === o.textContent) ||
-                    (d.askReverse && d.askReverse(c) === q && c.front === o.textContent));
+                const ok = o => Flashcards.pool.some(c => (d.ask(c) === q && c.back === val(o)) ||
+                    (d.askReverse && d.askReverse(c) === q && c.front === val(o)));
                 if (opts.filter(ok).length !== 1) throw Error('not exactly one right answer: ' + q);
                 opts.find(o => ok(o) === right).click(); }""", right)
     elif mode == 'match':
         def step():
             js("""() => { const f = document.querySelector('#match-front .match-item:not(.matched)'); if (!f) return;
-                const c = Flashcards.deck.cards.find(c => c.front === f.textContent); f.click();
+                const c = Flashcards.pool.find(c => Flashcards.text(c, 'front') === f.textContent); f.click();
                 [...document.querySelectorAll('#match-back .match-item:not(.matched)')].find(b => b.textContent === c.back).click(); }""")
     elif mode == 'type':
         def step():
             js("""right => { const q = document.getElementById('type-question').textContent;
-                document.getElementById('type-input').value = right ? Flashcards.deck.cards.find(c => Flashcards.deck.ask(c) === q).back : 'zzz';
+                document.getElementById('type-input').value = right ? Flashcards.pool.find(c => Flashcards.deck.ask(c) === q).back : '99999';
                 const b = document.getElementById('type-submit'); b.click(); b.click(); }""", right)
     elif mode == 'build':
         def step():
@@ -100,7 +105,113 @@ def play(p, mode, right=True):
                 let el = document.querySelector('#map-svg-container svg').getElementById(c.id);
                 if (el.tagName === 'g') el = el.querySelector('path');
                 el.dispatchEvent(new MouseEvent('click', { bubbles: true })); }""")
+    elif mode == 'review':
+        first = [not right]
+        def step():
+            review_step(p, not first[0])
+            first[0] = False
+        if p.locator('#review-done').is_visible():
+            return 'done for today'
     return finish(p, step)
+
+
+def review_step(p, right=True, slow=False):
+    p.evaluate("""([right, slow]) => {
+        const b = document.getElementById('review-submit'), inp = document.getElementById('review-input');
+        if (b.textContent.startsWith('Next')) return b.click();
+        if (inp) {
+            if (inp.classList.contains('correct')) return; // already moving on
+            const c = Flashcards.deck.cards.find(c => c.front === document.getElementById('review-prompt').dataset.card);
+            inp.value = right ? c.back : '99999';
+            const now = performance.now;
+            if (slow) { const t = now.call(performance) + 9000; performance.now = () => t; }
+            inp.dispatchEvent(new Event('input'));
+            performance.now = now;
+            return b.click();
+        }
+        b.click();
+        document.querySelector(right ? '#review-feedback .knew' : '#review-feedback .learning').click(); }""", [right, slow])
+
+
+def value(s):
+    s = s.strip()
+    if s.endswith('%'): return Fraction(s[:-1]) / 100
+    return sum(Fraction(x) for x in s.split())
+
+
+def check_math(p, name):
+    if name == 'number-facts':
+        cards = p.evaluate('CARDS')
+        for c in cards:
+            for q in filter(None, (c['front'], c.get('flip'))):
+                assert Fraction(eval(q.replace('×', '*').replace('÷', '/').replace('−', '-'))) == int(c['back']), c
+            assert c['back'] not in c['wrong'], c
+            chains = re.findall(r'[\d ×+÷−]+(?:=[\d ×+÷−]+)+', c['how'])
+            assert chains, c
+            for chain in chains:  # every part of "a = b = c" has the same value
+                parts = chain.replace('×', '*').replace('÷', '/').replace('−', '-').split('=')
+                assert len({eval(x.strip()) for x in parts}) == 1, c
+        assert len({c['front'] for c in cards}) == len(cards)
+        # 6 tables: 21 products + 36 divisions; crossing ten: 20 sums + 36 differences
+        assert p.evaluate('Flashcards.selected.length') == 113
+    else:
+        for _ in range(100):
+            for c in p.evaluate('CARDS.map(c => ({...c, ...c.make()}))'):
+                form, back = c['form'], c['back']
+                assert back not in c['wrong'] or form in ('improper', 'mixed', 'simplest', 'number'), c
+                assert len(set(c['wrong']) - {back}) >= 3, c
+                if form == 'number':
+                    left, right = c['prompt'].split(' = ')
+                    assert Fraction(left) == Fraction(right.replace('?', back)), c
+                    continue
+                asked = value(re.search(r'(\d+ \d+/\d+|\d+/\d+|\d+%)', c['ask'])[0])
+                assert asked == value(back), c
+                frac = back.split()[-1]
+                if '/' in frac:
+                    assert str(Fraction(frac)) == frac, ('not lowest terms', c)
+                    assert (Fraction(frac) > 1) == (form == 'improper'), c
+                    assert (' ' in back) == (form == 'mixed'), c
+        check = lambda typed, back, form: p.evaluate('([t, back, form]) => check(t, { back, form })', [typed, back, form])
+        assert check(' 11 / 4', '11/4', 'improper') is True and check('2 and 3/4', '2 3/4', 'mixed') is True
+        assert check('1/14', '11/4', 'improper') is False and check('.50', '0.5', 'decimal') is True
+        assert check('75', '75%', 'percent') is True and check('70', '75%', 'percent') is False
+        for typed, back, form in (('2 3/4', '11/4', 'improper'), ('4/8', '1/2', 'simplest'), ('hello', '1/2', 'simplest')):
+            assert isinstance(check(typed, back, form), str), typed
+
+
+def check_calendar(p, name):
+    """Daily brings cards back on the right day."""
+    p.evaluate("localStorage.clear()")
+    p.evaluate("sessionStorage.setItem('test-date', '2026-12-22T17:00:00')")
+    p.reload()
+    p.click('.mode-btn[data-mode=review]')
+    prompt = lambda: p.locator('#review-prompt').get_attribute('data-card')
+    missed, slow = prompt(), None
+    review_step(p, right=False)
+    if name == 'number-facts':
+        p.wait_for_timeout(20); review_step(p); p.wait_for_timeout(20)
+        slow = prompt()
+        assert slow != missed
+        review_step(p, slow=True)
+    finish(p, lambda: review_step(p))
+    saved = p.evaluate("JSON.parse(localStorage.getItem(Flashcards.deck.storageKey + '-review'))")
+    today = saved[missed]['first']
+    for front, x in saved.items():
+        assert x['due'] - today == (1 if front in (missed, slow) else 3), (front, x)
+    assert len(saved) == p.evaluate('Math.min(Flashcards.deck.newPerDay || 10, Flashcards.selected.length)')
+    p.click('#restart')
+    assert 'All done for today' in p.locator('#review-done').inner_text()
+    p.evaluate("sessionStorage.setItem('test-date', '2026-12-23T07:00:00')")
+    p.reload()
+    p.click('.mode-btn[data-mode=review]')
+    fronts = set()
+    def step():
+        fronts.add(prompt()); review_step(p)
+    finish(p, step)
+    assert missed in fronts and (not slow or slow in fronts), 'missed card did not return'
+    known = set(saved) - {missed, slow}
+    assert not known & fronts, 'a known card came back too early'
+    p.evaluate("localStorage.clear()")
 
 
 with sync_playwright() as pw:
@@ -117,12 +228,15 @@ with sync_playwright() as pw:
         for mode in modes:
             assert '(100%)' in play(p, mode), (name, mode)
         for mode in modes:
-            if mode in ('match', 'map'):
+            if mode in ('match', 'map', 'review'):
                 continue
             score = play(p, mode, right=False)
             assert '(100%)' not in score, (name, mode, score)
         # A repeated flashcard round must count its misses again (the original apps didn't)
-        assert '(100%)' not in play(p, 'flashcard', right=False)
+        if 'flashcard' in modes:
+            assert '(100%)' not in play(p, 'flashcard', right=False)
+        if name in ('number-facts', 'fractions'):
+            check_math(p, name)
         if 'map' in modes:
             # Every card has a shape, and a real mouse click on the map registers
             assert p.evaluate("""() => Flashcards.deck.cards.every(c => document.querySelector('#map-svg-container svg').getElementById(c.id))""")
@@ -153,6 +267,7 @@ with sync_playwright() as pw:
             assert p.locator('#filter-count').text_content() == '2 scales selected'
             assert '2 / 2' in play(p, 'quiz')
             assert '2 / 2' in play(p, 'match')
+        check_calendar(p, name)
         # ?plain=1 hides streak, stars and best score, and survives the trip through the deck list
         p.goto((ROOT / 'index.html').as_uri() + '?plain=1')
         p.click(f'.decks a[href*="{name}"]')
@@ -175,6 +290,9 @@ with sync_playwright() as pw:
             q.screenshot(path=SHOTS / file)
         shot('canada', 'map', 'canada.png', h=1300)
         shot('europe', 'map', 'europe.png')
+        shot('number-facts', 'review', 'facts.png', "document.querySelector('#review-input').value = '1'; document.querySelector('#review-submit').click()", 390, 844)
+        shot('fractions', 'review', 'fractions.png', "document.querySelector('#review-input').value = '1'; document.querySelector('#review-submit').click()")
+        shot('fractions', 'quiz', 'fractions-quiz.png')
         shot('piano-scales', 'flashcard', 'piano.png', "document.querySelector('.filters').open = true; document.querySelector('[data-f=\"0\"][data-v=Major]').click(); document.querySelector('.reveal-btn').click()", h=1300)
         shot('piano-scales', 'build', 'build.png', "document.querySelectorAll('.build-note')[2].click(); document.querySelector('#build-submit').click()", 390, 844)
     browser.close()

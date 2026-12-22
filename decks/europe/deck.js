@@ -7,7 +7,7 @@ Flashcards.start({
   storageKey: 'europe-flashcards-stats', // same key as the original app, so progress carries over
   title: '<span>Europe</span> Countries &amp; Capitals',
   subtitle: "44 countries across 5 regions - let's learn them all!",
-  modes: ['flashcard', 'quiz', 'match', 'type', 'map'],
+  modes: ['flashcard', 'quiz', 'match', 'type', 'map', 'review'],
   front: { label: 'Country', short: 'Country', noun: 'country', plural: 'countries' },
   back: { label: 'Capital', short: 'Capital', noun: 'capital' },
   cards: CARDS.map(c => ({ ...c, aliases: ALIASES[c.back] })),

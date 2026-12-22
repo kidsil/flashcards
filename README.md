@@ -8,11 +8,19 @@ Or open `index.html` in a browser: no build, server or install.
 
 | Deck | Cards | Modes |
 |---|---|---|
-| [`decks/piano-scales`](https://kidsil.github.io/flashcards/decks/piano-scales/) | Sharps and flats in major, natural, harmonic and melodic minor scales | Flashcards, Quiz, Match, Build It |
-| [`decks/canada`](https://kidsil.github.io/flashcards/decks/canada/) | 13 provinces and territories with capitals | Flashcards, Quiz, Match, Type It, Map |
-| [`decks/europe`](https://kidsil.github.io/flashcards/decks/europe/) | 44 countries with capitals and landmarks | Flashcards, Quiz, Match, Type It, Map |
+| [`decks/number-facts`](https://kidsil.github.io/flashcards/decks/number-facts/) | Times tables to 12, division, adding and subtracting across ten | Daily, Type It, Quiz, Match |
+| [`decks/fractions`](https://kidsil.github.io/flashcards/decks/fractions/) | Mixed ↔ improper, equivalent, simplest form, decimals, percents; new problems every time | Daily, Type It, Quiz, Match |
+| [`decks/piano-scales`](https://kidsil.github.io/flashcards/decks/piano-scales/) | Sharps and flats in major, natural, harmonic and melodic minor scales | Flashcards, Quiz, Match, Build It, Daily |
+| [`decks/canada`](https://kidsil.github.io/flashcards/decks/canada/) | 13 provinces and territories with capitals | Flashcards, Quiz, Match, Type It, Map, Daily |
+| [`decks/europe`](https://kidsil.github.io/flashcards/decks/europe/) | 44 countries with capitals and landmarks | Flashcards, Quiz, Match, Type It, Map, Daily |
 
 Canada and Europe were ported from `kidsil/canada-geography-flashcards` and `kidsil/europe-geography-flashcards`.
+
+## Daily mode
+
+`engine/review.js` picks the cards due today plus a few new ones. A known card returns after 3, 7, 14, 30, then
+60 days; a missed one returns tomorrow. In number facts, a right answer that took over 3 seconds to start also
+returns tomorrow. Dates and boxes are kept only in the browser's localStorage, and only Daily changes them.
 
 ## Adding a deck
 
@@ -25,13 +33,20 @@ Copy `decks/canada`, drop the map if there isn't one, add a link in the root `in
 | `title`, `subtitle` | Heading (`title` is HTML) |
 | `cards` | `[{ front, back, group, aliases? }]` plus any fields of your own. `front` must be unique |
 | `front`, `back` | What each side is called: `{ label, short, noun }`, and `plural` for `front` |
-| `modes` | Any of `flashcard`, `quiz`, `match`, `type`, `map`, or your own |
+| `modes` | Any of `flashcard`, `quiz`, `match`, `type`, `map`, `review` (Daily), or your own |
+| `answer`, `fastMs`, `sessionSize`, `newPerDay` | Daily options, see the top of `engine/review.js` |
+| `roundSize` | Cards per round in the other modes, for big decks |
+| `card.make()` | Makes a fresh problem each round: returns `prompt`, `back` and anything else (see `decks/fractions`) |
+| `card.wrong` | Wrong quiz answers to prefer |
+| `check(typed, card)` | Custom answer check: true, false, or a hint to try again |
+| `format(html)` | Styles card text, e.g. stacked fractions |
+| `inputmode`, `placeholder` | For the typing box |
 | `ask(card)`, `askReverse(card)` | Question wording |
 | `reverse: false` | Never ask back to front (for decks where that has several right answers) |
 | `extra(card)`, `brief(card)` | HTML shown with the answer: full version, one-line version |
 | `distractors(card)` | Cards to prefer as wrong quiz answers |
 | `waitOnWrong: true` | After a wrong quiz answer, wait for "Next" and show `extra` |
-| `filters` | `[{ field, label, options, default }]`: lets the player choose cards by `card[field]` |
+| `filters` | `[{ field, label, options, default }]`: lets the player choose cards by `card[field]`, or by your own `select(card, chosen)` |
 | `map` | See the top of `engine/map.js` |
 
 A deck can add its own mode by setting `Flashcards.modes.<name>` before `start`;
