@@ -503,11 +503,11 @@ const Flashcards = (() => {
     deck = d;
     deck.groups = deck.groups || [...new Set(deck.cards.map(c => c.group))];
     const page = document.createElement('div');
-    // ?plain=1 hides the game-like extras: streak, stars and best score
-    const plain = new URLSearchParams(location.search).has('plain');
-    document.documentElement.classList.toggle('plain', plain);
+    // ?plain=1 hides the game-like extras: streak, stars, best score and points. ?plain=points keeps points.
+    const plain = new URLSearchParams(location.search).get('plain');
+    document.documentElement.classList.toggle('plain', plain !== null);
     page.innerHTML = `
-      <a class="all-decks" href="../../index.html${plain ? '?plain=1' : ''}">&larr; All decks</a>
+      <a class="all-decks" href="../../index.html${plain === null ? '' : `?plain=${encodeURIComponent(plain)}`}">&larr; All decks</a>
       <h1>${deck.title}</h1>
       <p class="subtitle">${esc(deck.subtitle)}</p>
       <div class="mode-bar">${deck.modes.map(m =>

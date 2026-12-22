@@ -1,10 +1,11 @@
 // Points for Daily, shared by all decks: 1 for each card finished, plus 5 for finishing the day's cards.
 // The same whether the card was known, slow or needed a hint, so there is nothing to gain by guessing or by
 // tapping "Knew It!" too early. Points never go down and a missed day costs nothing.
-// Saved in this browser's localStorage. ?plain=1 turns points off (nothing shown, nothing saved).
+// Saved in this browser's localStorage. ?plain=1 turns points off (nothing shown,
+// nothing saved); ?plain=points hides the other extras but keeps points.
 const Points = (() => {
   const KEY = 'flashcards-points', BONUS = 5, LEVEL = 100;
-  const on = !new URLSearchParams(location.search).has('plain');
+  const on = [null, 'points'].includes(new URLSearchParams(location.search).get('plain'));
   const today = () => { const d = new Date(); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); };
   const load = () => {
     try { return JSON.parse(localStorage.getItem(KEY)) || { total: 0, days: {} }; } catch { return { total: 0, days: {} }; }

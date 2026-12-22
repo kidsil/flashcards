@@ -213,6 +213,16 @@ def check_hints_and_points(p, name):
     p.goto((ROOT / f'decks/{name}/index.html').as_uri() + '?plain=1')
     play(p, 'review')
     assert p.locator('.points').count() == 0 and p.evaluate("localStorage.getItem('flashcards-points')") is None
+    # ?plain=points keeps points but not the streak, stars or best score, also via the deck list
+    p.goto((ROOT / f'decks/{name}/index.html').as_uri() + '?plain=points')
+    p.click('.all-decks')
+    assert p.locator('.points').count() == 1
+    p.click(f'.decks a[href*="{name}"]')
+    p.evaluate("localStorage.clear()")
+    play(p, 'review')
+    assert p.locator('#result-points .points').is_visible() and p.evaluate("localStorage.getItem('flashcards-points')")
+    assert not p.locator('#result-stars').is_visible() and not p.locator('#stats-best').is_visible()
+    p.evaluate("localStorage.clear()")
     p.goto((ROOT / f'decks/{name}/index.html').as_uri())
 
 

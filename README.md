@@ -62,7 +62,7 @@ A deck can add its own mode by setting `Flashcards.modes.<name>` before `start`;
 
 ## Plain mode
 
-Add `?plain=1` to any page to hide the streak, stars, best score and points. Links between the pages keep it.
+Add `?plain=1` to any page to hide the streak, stars, best score and points, or `?plain=points` to hide all but the points. Links between the pages keep it.
 
 ## Tests
 

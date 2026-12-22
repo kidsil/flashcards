@@ -25,9 +25,9 @@
 <script src="engine/points.js"></script>
 <script>
   document.getElementById('points').innerHTML = Points.html();
-  // Keep ?plain=1 (no streaks or stars) when opening a deck
-  if (new URLSearchParams(location.search).has('plain'))
-    document.querySelectorAll('.decks a').forEach(a => { a.href += '?plain=1'; });
+  // Keep ?plain=... (no streaks or stars) when opening a deck
+  const plain = new URLSearchParams(location.search).get('plain');
+  if (plain !== null) document.querySelectorAll('.decks a').forEach(a => { a.href += `?plain=${encodeURIComponent(plain)}`; });
 </script>
 </body>
 </html>
