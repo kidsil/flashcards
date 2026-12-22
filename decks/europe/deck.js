@@ -10,7 +10,7 @@ Flashcards.start({
   modes: ['flashcard', 'quiz', 'match', 'type', 'map', 'review'],
   front: { label: 'Country', short: 'Country', noun: 'country', plural: 'countries' },
   back: { label: 'Capital', short: 'Capital', noun: 'capital' },
-  cards: CARDS.map(c => ({ ...c, aliases: ALIASES[c.back] })),
+  cards: CARDS.map(c => ({ ...c, aliases: ALIASES[c.back], hints: [`Starts with ${c.back[0]}`, `${c.icon} ${c.landmark}`] })),
   ask: c => `What is the capital of ${c.front}?`,
   askReverse: c => `Which country has capital ${c.back}?`,
   extra: c => `<div class="fc-extra"><span class="fc-extra-icon">${c.icon}</span> ${c.landmark}</div>`,

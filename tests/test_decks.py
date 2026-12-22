@@ -179,6 +179,43 @@ def check_math(p, name):
             assert isinstance(check(typed, back, form), str), typed
 
 
+def check_hints_and_points(p, name):
+    """A hint is not a mistake, but the card returns this session and tomorrow; points don't depend on it."""
+    p.evaluate("localStorage.clear()")
+    p.reload()
+    p.click('.mode-btn[data-mode=review]')
+    assert all(len(h) == 2 for h in p.evaluate("Flashcards.selected.map(c => c.hints)"))
+    card = p.locator('#review-prompt').get_attribute('data-card')
+    typed = p.locator('#review-input').count()
+    for label in ['Hint', 'Another hint'] + ['Show me'] * typed:
+        assert p.locator('#review-hint').inner_text() == label
+        p.click('#review-hint')
+        hint = p.locator('#review-hints').inner_text()
+        assert 'undefined' not in hint and 'NaN' not in hint, hint
+    assert not p.locator('#review-hint').is_visible()
+    review_step(p)
+    again = []
+    def step():
+        if p.locator('#review-prompt').get_attribute('data-card') == card: again.append(1)
+        review_step(p)
+    assert '(100%)' in finish(p, step)
+    assert again, 'hinted card did not come back in the session'
+    stats = lambda k: p.evaluate("k => JSON.parse(localStorage.getItem(Flashcards.deck.storageKey + k) || '{}')", k)
+    saved = stats('-review')
+    assert saved[card]['due'] == saved[card]['first'] + 1 and card not in stats('')['mistakes']
+    points = p.evaluate("JSON.parse(localStorage.getItem('flashcards-points')).total")
+    assert points == len(saved) + 5, (points, len(saved))
+    assert f'+{points} points' in p.locator('#result-points').inner_text()
+    p.goto((ROOT / 'index.html').as_uri())
+    assert f'{points} points' in p.locator('#points').inner_text() and p.locator('.day.practised').count() == 1
+    # Plain mode neither shows nor saves points
+    p.evaluate("localStorage.clear()")
+    p.goto((ROOT / f'decks/{name}/index.html').as_uri() + '?plain=1')
+    play(p, 'review')
+    assert p.locator('.points').count() == 0 and p.evaluate("localStorage.getItem('flashcards-points')") is None
+    p.goto((ROOT / f'decks/{name}/index.html').as_uri())
+
+
 def check_calendar(p, name):
     """Daily brings cards back on the right day."""
     p.evaluate("localStorage.clear()")
@@ -268,6 +305,7 @@ with sync_playwright() as pw:
             assert '2 / 2' in play(p, 'quiz')
             assert '2 / 2' in play(p, 'match')
         check_calendar(p, name)
+        check_hints_and_points(p, name)
         # ?plain=1 hides streak, stars and best score, and survives the trip through the deck list
         p.goto((ROOT / 'index.html').as_uri() + '?plain=1')
         p.click(f'.decks a[href*="{name}"]')
@@ -292,6 +330,7 @@ with sync_playwright() as pw:
         shot('europe', 'map', 'europe.png')
         shot('number-facts', 'review', 'facts.png', "document.querySelector('#review-input').value = '1'; document.querySelector('#review-submit').click()", 390, 844)
         shot('fractions', 'review', 'fractions.png', "document.querySelector('#review-input').value = '1'; document.querySelector('#review-submit').click()")
+        shot('number-facts', 'review', 'hint.png', "localStorage.setItem('flashcards-points', JSON.stringify({ total: 143, days: {} })); Points.card(); while (!document.querySelector('#review-prompt').textContent.includes('÷')) document.querySelector('.mode-btn[data-mode=review]').click(); document.querySelector('#review-hint').click(); document.querySelector('#review-hint').click()", 390, 844)
         shot('fractions', 'quiz', 'fractions-quiz.png')
         shot('piano-scales', 'flashcard', 'piano.png', "document.querySelector('.filters').open = true; document.querySelector('[data-f=\"0\"][data-v=Major]').click(); document.querySelector('.reveal-btn').click()", h=1300)
         shot('piano-scales', 'build', 'build.png', "document.querySelectorAll('.build-note')[2].click(); document.querySelector('#build-submit').click()", 390, 844)

@@ -20,7 +20,14 @@ Canada and Europe were ported from `kidsil/canada-geography-flashcards` and `kid
 
 `engine/review.js` picks the cards due today plus a few new ones. A known card returns after 3, 7, 14, 30, then
 60 days; a missed one returns tomorrow. In number facts, a right answer that took over 3 seconds to start also
-returns tomorrow. Dates and boxes are kept only in the browser's localStorage, and only Daily changes them.
+returns tomorrow. A right answer that needed a hint is not a mistake, but the
+card returns a few cards later and again tomorrow. Cards that haven't stuck yet hold back new ones. Dates and boxes are kept only in the browser's localStorage, and only Daily changes them.
+
+## Points
+
+`engine/points.js`: Daily gives 1 point per card finished and 5 for finishing the day's cards, the same with or
+without hints, so guessing gains nothing. 100 points make a level. The week row shows days practised; there is no
+streak to lose. One total covers all decks, saved in the browser. `?plain=1` switches points off.
 
 ## Adding a deck
 
@@ -37,6 +44,7 @@ Copy `decks/canada`, drop the map if there isn't one, add a link in the root `in
 | `answer`, `fastMs`, `sessionSize`, `newPerDay` | Daily options, see the top of `engine/review.js` |
 | `roundSize` | Cards per round in the other modes, for big decks |
 | `card.make()` | Makes a fresh problem each round: returns `prompt`, `back` and anything else (see `decks/fractions`) |
+| `card.hints` | Nudges for the Hint button in Daily and Type It, one per tap (HTML) |
 | `card.wrong` | Wrong quiz answers to prefer |
 | `check(typed, card)` | Custom answer check: true, false, or a hint to try again |
 | `format(html)` | Styles card text, e.g. stacked fractions |
@@ -54,7 +62,7 @@ A deck can add its own mode by setting `Flashcards.modes.<name>` before `start`;
 
 ## Plain mode
 
-Add `?plain=1` to any page to hide the streak, stars and best score. Links between the pages keep it.
+Add `?plain=1` to any page to hide the streak, stars, best score and points. Links between the pages keep it.
 
 ## Tests
 

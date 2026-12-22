@@ -38,7 +38,15 @@ function makeCard(tonic, group) {
     'Harmonic minor': `Natural minor with the 7th note raised: ${raised(6)}`,
     'Melodic minor': `Natural minor with the 6th and 7th raised going up: ${raised(5)}, ${raised(6)}. Going down, it's natural minor again.`,
   }[group];
-  return { front: `${tonic} ${name}`, back: altered.join(', ') || 'No sharps or flats', group, tonic, notes, tip };
+  const flatsAndSharps = ns => ns.filter(n => n.shift !== 0).map(n => n.name).join(', ') || 'no sharps or flats';
+  const count = altered.length ? `There ${altered.length === 1 ? 'is 1' : `are ${altered.length}`} to find` : 'Look for the black keys. Are there any?';
+  const hints = {
+    'Major': ['From each note to the next: whole, whole, half, whole, whole, whole, half step', count],
+    'Natural minor': [`It has the same notes as ${notes[2].name} major`, count],
+    'Harmonic minor': [`Start from ${tonic} natural minor: ${flatsAndSharps(natural)}`, `Now raise the 7th note, ${natural[6].name}`],
+    'Melodic minor': [`Start from ${tonic} natural minor: ${flatsAndSharps(natural)}`, `Now raise the 6th and 7th notes, ${natural[5].name} and ${natural[6].name}`],
+  }[group];
+  return { hints, front: `${tonic} ${name}`, back: altered.join(', ') || 'No sharps or flats', group, tonic, notes, tip };
 }
 
 const CARDS = Object.keys(TYPES).flatMap(group =>

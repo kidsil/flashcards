@@ -14,6 +14,7 @@
 <body>
 <h1>Flashcards</h1>
 <p class="subtitle">Pick a deck</p>
+<div id="points"></div>
 <div class="decks">
   <a href="decks/number-facts/index.html"><strong>Number Facts</strong>Times tables, division, and adding across ten</a>
   <a href="decks/fractions/index.html"><strong>Fractions</strong>Mixed numbers, equivalents, decimals and percents</a>
@@ -21,7 +22,9 @@
   <a href="decks/canada/index.html"><strong>Canada</strong>Provinces, territories and capitals</a>
   <a href="decks/europe/index.html"><strong>Europe</strong>Countries and capitals</a>
 </div>
+<script src="engine/points.js"></script>
 <script>
+  document.getElementById('points').innerHTML = Points.html();
   // Keep ?plain=1 (no streaks or stars) when opening a deck
   if (new URLSearchParams(location.search).has('plain'))
     document.querySelectorAll('.decks a').forEach(a => { a.href += '?plain=1'; });

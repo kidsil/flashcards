@@ -56,6 +56,35 @@ const Flashcards = (() => {
   const inputAttrs = d => `placeholder="${esc(d.placeholder || `Type the ${d.back.noun}...`)}" autocomplete="off"
     ${d.inputmode ? `inputmode="${d.inputmode}"` : ''}`;
 
+  // Hint button: one nudge per tap from card.hints (HTML strings). With `reveal`, a last tap shows
+  // the answer, to be typed. Returns { used } so a mode can tell whether help was needed.
+  function setupHints(button, box, card, reveal) {
+    const hints = card.hints || [], state = { used: false };
+    let n = 0;
+    const paint = () => {
+      const more = n < hints.length;
+      button.style.display = hints.length && (more || (reveal && n === hints.length)) ? '' : 'none';
+      button.textContent = more ? (n ? 'Another hint' : 'Hint') : 'Show me';
+    };
+    box.innerHTML = '';
+    button.onclick = () => {
+      state.used = true;
+      const h = document.createElement('div');
+      h.className = 'hint';
+      if (n < hints.length) h.innerHTML = deck.format ? deck.format(hints[n]) : hints[n];
+      else {
+        box.innerHTML = '';
+        h.innerHTML = `<strong>${fmt(card.back)}</strong>${extra(card)}<div>Now you type it.</div>`;
+      }
+      n++;
+      box.appendChild(h);
+      paint();
+      if (reveal) reveal.focus();
+    };
+    paint();
+    return state;
+  }
+
   function renderOptions(el, card, side, onAnswer) {
     const correct = text(card, side);
     let locked = false;
@@ -312,6 +341,7 @@ const Flashcards = (() => {
       inp.focus();
       $('type-answer').innerHTML = '';
       $('type-submit').textContent = 'Check';
+      setupHints($('type-hint'), $('type-hints'), order[i], inp);
     }
 
     function check() {
@@ -321,6 +351,8 @@ const Flashcards = (() => {
       const ok = checkAnswer(c, inp.value);
       if (typeof ok === 'string') { $('type-answer').textContent = ok; return; }
       answered = true;
+      $('type-hint').style.display = 'none';
+      $('type-hints').innerHTML = '';
       if (ok) correct++; else { wrong++; missed.push(c); }
       inp.classList.add(ok ? 'correct' : 'wrong');
       $('type-answer').innerHTML = (ok ? '<span class="good">Correct!</span>'
@@ -337,6 +369,8 @@ const Flashcards = (() => {
         <div class="type-question" id="type-question"></div>
         <input class="type-input" id="type-input" ${inputAttrs(d)}><br>
         <button class="type-submit" id="type-submit">Check</button>
+        <button class="hint-btn" id="type-hint"></button>
+        <div id="type-hints"></div>
         <div class="type-answer" id="type-answer"></div>
       </div>`,
       setup() {
@@ -367,6 +401,7 @@ const Flashcards = (() => {
     session++;
     recordSession(currentMode, correct, total, missed);
     showSection('results');
+    $('result-points').innerHTML = '';
     const pct = Math.round(correct / total * 100);
     const [stars, title, cls] = pct === 100 ? [3, 'PERFECT! Amazing!', 'perfect']
       : pct >= 70 ? [2, 'Great job!', 'great'] : [1, 'Keep practicing!', 'keep-going'];
@@ -497,6 +532,7 @@ const Flashcards = (() => {
       <div id="results-section" class="section"><div class="results">
         <div class="stars" id="result-stars"></div><h2 id="result-title"></h2>
         <div class="big-score" id="result-score"></div>
+        <div id="result-points"></div>
         <div class="missed-list" id="result-missed"><h3>Review these:</h3><ul id="result-missed-list"></ul></div>
         <button class="restart-btn" id="restart">Try Again</button>
       </div></div>`;
@@ -513,7 +549,7 @@ const Flashcards = (() => {
     };
     $('stats-reset').onclick = e => {
       e.stopPropagation();
-      if (confirm('Reset all stats? This clears your mistake history, session log and Daily progress.')) {
+      if (confirm('Reset all stats? This clears your mistake history, session log and Daily progress for this deck.')) {
         localStorage.removeItem(deck.storageKey);
         localStorage.removeItem(deck.storageKey + '-review');
         renderStats();
@@ -535,7 +571,7 @@ const Flashcards = (() => {
     start, modes,
     // For custom modes:
     $, esc, later, shuffle, weakFirst, renderOptions, scoreHtml, setScore, showResults, extra, brief,
-    text, fmt, refresh, checkAnswer, inputAttrs, recordMistakes,
+    text, fmt, refresh, setupHints, checkAnswer, inputAttrs, recordMistakes,
     get deck() { return deck; }, get pool() { return pool; }, get selected() { return selected; },
   };
 })();
